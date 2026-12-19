@@ -13,6 +13,7 @@ Last updated: 2026-12-20.
 - Cross-origin rejection: verified against the running server.
 - Playwright: all four browser tests passed: lifecycle and outage display, narrow-screen controls, safe stopping after a connected vehicle loses Jev, and actual Jev-controlled browser driving. The live browser run recorded seven actual decisions, 60 m of travel and zero collisions before pausing. Desktop and mobile screenshots were inspected.
 - Visual review caught a mobile panel height limit that clipped the monitor. The limit was removed and a regression assertion added.
+- Development origin handling: `localhost` and `127.0.0.1` are explicitly allowed by Next.js. A real WebSocket upgrade from `127.0.0.1` returned HTTP 101 after CI exposed the default origin guard blocking initialization at that address.
 
 The sandbox used during implementation blocks Chromium subprocess Mach ports, browser sockets, direct test-runner networking, and writes to the workspace's `.git` path. Browser verification was completed within these restrictions: single-process Chromium with SwiftShader WebGL rendered the unmodified production HTML/chunks loaded from disk; an explicitly configured test-only HTTP relay delivered actual responses from the running Next.js API. The live browser test did not mock Jev. These environment-specific test options do not affect the production application. The normal CI configuration uses ordinary browser networking.
 
