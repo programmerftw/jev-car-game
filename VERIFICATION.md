@@ -1,0 +1,18 @@
+# Verification record
+
+Last updated: 2026-12-20.
+
+- TypeScript: passed.
+- ESLint: passed.
+- Vitest: 72 tests passed; the two opt-in live tests are skipped by the offline suite.
+- Production Next.js build: passed.
+- Browser static-asset scan: the configured API key is absent from emitted client assets.
+- Actual running Next.js `/api/jev` endpoint: verified against TypeSafe using the supplied server-side key. A clear-road state returned `ACCELERATE` from `jev-1.14.0` in 926 ms. A critical blocked-lane state returned `BRAKE` from the same model in 383 ms. These were real upstream calls, not mocked responses.
+- Actual model-to-physics driving test: passed. Twenty real `jev-1.14.0` responses, delivered from the running `/api/jev` endpoint through the explicitly configured test-only file relay, drove the physical car 197.26 m in 20 simulated seconds with zero collisions. All 20 decisions were accepted; mean reported API latency was 371 ms. This run used the medium-traffic scenario and seed 2026.
+- Cross-origin rejection: verified against the running server.
+- Playwright: all four browser tests passed: lifecycle and outage display, narrow-screen controls, safe stopping after a connected vehicle loses Jev, and actual Jev-controlled browser driving. The live browser run recorded seven actual decisions, 60 m of travel and zero collisions before pausing. Desktop and mobile screenshots were inspected.
+- Visual review caught a mobile panel height limit that clipped the monitor. The limit was removed and a regression assertion added.
+
+The sandbox used during implementation blocks Chromium subprocess Mach ports, browser sockets, direct test-runner networking, and writes to the workspace's `.git` path. Browser verification was completed within these restrictions: single-process Chromium with SwiftShader WebGL rendered the unmodified production HTML/chunks loaded from disk; an explicitly configured test-only HTTP relay delivered actual responses from the running Next.js API. The live browser test did not mock Jev. These environment-specific test options do not affect the production application. The normal CI configuration uses ordinary browser networking.
+
+`npm run test:live` could not directly access the network from this restricted runner. The actual server call, headless real-decision driving test, and real browser integration independently verified the provider path instead. GitHub publication requires Git networking and credentials; neither is currently available to the restricted Git process. A verified commit can be prepared in the permitted temporary checkout and exported as a durable Git bundle.
