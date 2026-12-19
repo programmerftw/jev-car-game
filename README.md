@@ -1,5 +1,7 @@
 # Jev Drive — Autonomous City
 
+[![Verify simulator](https://github.com/programmerftw/jev-car-game/actions/workflows/verify.yml/badge.svg)](https://github.com/programmerftw/jev-car-game/actions/workflows/verify.yml)
+
 A browser-based 3D urban driving demonstration. TypeSafe Jev chooses the ego vehicle's actions. Rapier and a dedicated tire-force controller move it. Seeded IDM/MOBIL traffic produces queues and congestion.
 
 ![Jev Drive city and monitoring dashboard](docs/images/jev-drive.png)
