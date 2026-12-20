@@ -1,111 +1,211 @@
 'use client';
-import { useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { seededRandom } from '@/engine/math';
-import { laneX, roadCenter, roadHeading } from '@/engine/world/RoadNetwork';
 import { ROAD } from '@/config/simulation';
+import { seededRandom } from '@/engine/math';
+import { roadCenter, roadHeading } from '@/engine/world/RoadNetwork';
 import { InstancedParts, type Part } from './InstancedParts';
 
-function makeRibbon(start: number, end: number, inner: number, outer: number, height: number) {
+const curb = ROAD.laneWidth * ROAD.lanes / 2 + ROAD.shoulder;
+const intersection = ROAD.firstSignal + 14;
+const junctionDistance = (s: number) => Math.abs(s - intersection - Math.round((s - intersection) / ROAD.signalSpacing) * ROAD.signalSpacing);
+
+function ribbon(start: number, end: number, left: number, right: number, y: number) {
   const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
   for (let s = start; s <= end; s += 4) {
-    positions.push(roadCenter(s) + inner, height, -s, roadCenter(s) + outer, height, -s);
-    uvs.push(0, s / 10, 1, s / 10);
+    positions.push(roadCenter(s) + left, y, -s, roadCenter(s) + right, y, -s);
+    uvs.push(0, s / 16, 1, s / 16);
     const i = positions.length / 3 - 2;
     if (i >= 2) indices.push(i - 2, i - 1, i, i - 1, i + 1, i);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(indices); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
 }
-function Surface({ start, end, inner, outer, y, color, texture }: { start: number; end: number; inner: number; outer: number; y: number; color: string; texture?: THREE.Texture }) {
-  const geometry = useMemo(() => makeRibbon(start, end, inner, outer, y), [start, end, inner, outer, y]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  return <mesh geometry={geometry} receiveShadow><meshStandardMaterial color={color} map={texture} roughness={0.95} side={THREE.DoubleSide} /></mesh>;
+
+function surfaceMap(water: boolean) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext('2d')!, random = seededRandom(81);
+  if (water) {
+    ctx.fillStyle = '#479faf';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 2800; i++) {
+      ctx.fillStyle = random() < 0.58 ? '#15577926' : '#bcffff38';
+      ctx.fillRect(random() * 512, random() * 512, 2 + random() * 30, 1 + random() * 1.5);
+    }
+  } else {
+    const data = ctx.createImageData(512, 512);
+    for (let i = 0; i < data.data.length; i += 4) {
+      const x = ((i / 4) % 512 / 512 - 0.5) * curb * 2;
+      const track = Math.cos(x * Math.PI * 4 / ROAD.laneWidth);
+      const c = 67 + track * 2.8 + (random() - 0.5) * 25 - Math.max(0, Math.abs(x) - 5.6) * 10;
+      data.data.set([c, c + 5, c + 13, 255], i);
+    }
+    ctx.putImageData(data, 0, 0);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 4;
+  if (water) map.repeat.set(10, 16);
+  return map;
 }
-function Sign({ position, text, color = '#275b51', width = 5 }: { position: [number, number, number]; text: string; color?: string; width?: number }) {
-  const texture = useMemo(() => {
-    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 128;
-    const ctx = canvas.getContext('2d')!; ctx.fillStyle = color; ctx.fillRect(0, 0, 512, 128); ctx.strokeStyle = '#ffffff70'; ctx.lineWidth = 4; ctx.strokeRect(8, 8, 496, 112);
-    ctx.fillStyle = '#fff'; ctx.font = '600 38px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 256, 64);
-    const result = new THREE.CanvasTexture(canvas); result.colorSpace = THREE.SRGBColorSpace; return result;
-  }, [text, color]);
-  useEffect(() => () => texture.dispose(), [texture]);
-  return <mesh position={position}><boxGeometry args={[width, width / 4, 0.08]} /><meshStandardMaterial map={texture} roughness={0.7} /></mesh>;
+
+// Each palm is a single folded, two-sided canopy with a golden-angle leaf spiral.
+function palmGeometry() {
+  const vertices: number[] = [], colors: number[] = [], indices: number[] = [];
+  for (let leaf = 0; leaf < 17; leaf++) {
+    const angle = leaf * 2.4, x = Math.cos(angle), z = Math.sin(angle);
+    const length = 3.4 - leaf * 0.085, lift = 0.6 + leaf * 0.11;
+    const tint = new THREE.Color(['#528338', '#699333', '#89ad41', '#407846'][leaf % 4]);
+    for (let k = 0; k <= 10; k++) {
+      const t = k / 10, w = (k % 2 ? 0.5 : 0.34) * Math.sin(Math.PI * t);
+      const h = lift * Math.sin(t * 2.4) - (2.3 - leaf * 0.13) * t * t;
+      for (const side of [-1, 0, 1]) {
+        vertices.push(x * length * t + z * w * side, h - Math.abs(side) * w * 0.65, z * length * t - x * w * side);
+        colors.push(tint.r, tint.g, tint.b);
+      }
+      const i = vertices.length / 3 - 3;
+      if (k) indices.push(i - 3, i, i + 1, i - 3, i + 1, i - 2, i - 2, i + 1, i + 2, i - 2, i + 2, i - 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
 }
-export default function CityEnvironment({ chunk }: { chunk: number }) {
-  const start = chunk * 100 - 140, end = chunk * 100 + 540;
-  const asphalt = useMemo(() => {
-    const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
-    const ctx = canvas.getContext('2d')!, data = ctx.createImageData(128, 128), random = seededRandom(81);
-    for (let i = 0; i < data.data.length; i += 4) { const c = 170 + random() * 45; data.data[i] = c; data.data[i + 1] = c; data.data[i + 2] = c; data.data[i + 3] = 255; } ctx.putImageData(data, 0, 0);
-    const tex = new THREE.CanvasTexture(canvas); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(4, 3); tex.colorSpace = THREE.SRGBColorSpace; return tex;
-  }, []);
-  useEffect(() => () => asphalt.dispose(), [asphalt]);
-  const parts = useMemo(() => {
-    const buildings: Part[] = [], windows: Part[] = [], darkGlass: Part[] = [], trims: Part[] = [], trees: Part[] = [], trunks: Part[] = [], markings: Part[] = [], poles: Part[] = [], lamps: Part[] = [], crossRoads: Part[] = [], parked: Part[] = [];
-    const facades = ['#c4bdad', '#d0cabe', '#a8b8b6', '#b7aca0', '#dad3c2', '#a2adb0'];
-    for (let block = Math.floor(start / 42); block <= Math.ceil(end / 42); block++) {
-      const rand = seededRandom(block * 93 + 1672);
-      const s = block * 42;
-      const intersection = Math.abs(((s - ROAD.firstSignal + 160) % 320 + 320) % 320 - 160) < 20;
-      for (const side of [-1, 1]) {
-        const center = roadCenter(s), streetX = center + side * 6.9;
-        for (let n = 0; n < 2; n++) {
-          const bs = s + n * 19, width = 9 + rand() * 7, depth = 12 + rand() * 6, h = 10 + Math.pow(rand(), 1.6) * 49;
-          const x = roadCenter(bs) + side * (16 + width / 2), z = -bs;
-          if (!intersection) {
-            buildings.push({ position: [x, h / 2, z], scale: [width, h, depth], color: facades[Math.floor(rand() * facades.length)] });
-            buildings.push({ position: [x + side * 2, h + 1, z], scale: [width * 0.48, 2, depth * 0.55], color: '#8c9594' });
-            trims.push({ position: [x, h, z], scale: [width + 0.4, 0.3, depth + 0.4], color: '#e0ddd4' });
-            const glass = h > 30;
-            for (let floor = 3.7; floor < h - 1; floor += glass ? 2.7 : 3.1) {
-              for (let col = -depth / 2 + 1.5; col < depth / 2 - 0.7; col += 2.6) {
-                (glass ? darkGlass : windows).push({ position: [x - side * (width / 2 + 0.025), floor, z + col], scale: [0.07, glass ? 2.2 : 1.6, glass ? 2.35 : 1.4], color: glass ? (floor % 5 < 2.5 ? '#688f9e' : '#5a7d8c') : '#546a70' });
-              }
-              if (glass) trims.push({ position: [x - side * (width / 2 + 0.06), floor + 1.2, z], scale: [0.16, 0.15, depth], color: '#c1cac8' });
-              for (let col = -width / 2 + 1.4; col < width / 2 - 0.8; col += 2.6) windows.push({ position: [x + col, floor, z + depth / 2 + 0.025], scale: [1.5, 1.6, 0.06], color: '#647d85' });
-            }
-            darkGlass.push({ position: [x - side * (width / 2 + 0.04), 1.7, z], scale: [0.1, 2.7, depth - 1], color: '#32464c' });
-            trims.push({ position: [x - side * (width / 2 + 0.6), 3.3, z], scale: [1.5, 0.25, depth], color: n === 0 ? '#356a60' : '#b98966' });
-          }
+
+function district(start: number, end: number) {
+  const blocks: Part[] = [], glass: Part[] = [], details: Part[] = [], paint: Part[] = [];
+  const greenery: Part[] = [], trunks: Part[] = [], palms: Part[] = [], hills: Part[] = [];
+  const add = (batch: Part[], x: number, y: number, s: number, w: number, h: number, d: number, color: string, rotation = 0) =>
+    batch.push({ position: [x, y, -s], scale: [w, h, d], color, rotation });
+  const chalk = '#f5f2de', steel = '#344454';
+  const accents = ['#d95a35', '#128676', '#dca334', '#245886'];
+  for (let n = Math.floor(start / 20); n <= Math.ceil(end / 20); n++) {
+    const s = n * 20 + 6, rand = seededRandom(n * 419 + 738);
+    const center = roadCenter(s);
+    if (junctionDistance(s) > 17) {
+      const width = 13, depth = 16 + rand() * 3, face = center - 13.4 - rand() * 2;
+      const floors = 3 + Math.floor(rand() ** 2 * 12);
+      const h = 4 + floors * 3, x = face - width / 2;
+      const accent = accents[Math.abs(n) % 4];
+      const wall = ['#eee2cb', '#cf8b69', '#fbefdc', '#b6cad0'][Math.abs(n) % 4];
+      add(blocks, x, h / 2, s, width, h, depth, wall);
+      add(blocks, x - 2, h + 1, s, 7, 2, 9, '#9aa3a6');
+      add(blocks, x, h, s, width + 1, 0.36, depth + 0.7, chalk);
+      add(glass, face, 1.8, s, 0.2, 3.4, depth - 0.4, '#203e50');
+      add(blocks, face + 0.8, 3.5, s, 2.2, 0.38, depth - 0.5, accent);
+      for (let j = -2; j <= 2; j++) add(details, face + 0.2, 1.8, s + j * 3.8, 0.32, 3.4, 0.32, wall);
+      for (let f = 0; f < floors; f++) {
+        const y = 5.5 + f * 3, tint = f % 3 === 0 ? '#577f96' : '#709caf';
+        add(glass, face, y, s, 0.12, 2.25, depth - 1, tint);
+        add(glass, x, y, s - depth / 2, width - 1.3, 2.25, 0.14, tint);
+        if (n % 3 !== 0) {
+          add(details, face + 0.5, y - 0.9, s, 1.2, 0.32, depth, chalk);
+          add(glass, face + 1.02, y - 0.52, s, 0.14, 0.63, depth, '#80abaf');
         }
-        if (!intersection) for (const offset of [-12, 5, 18]) {
-          trunks.push({ position: [streetX + side * 3.4, 1.7, -(s + offset)], scale: [0.16, 3.4, 0.16], color: '#6e6553' });
-          trees.push({ position: [streetX + side * 3.4, 4.4, -(s + offset)], scale: [1.8, 2.5, 1.8], color: ['#5e7953', '#6f875c', '#7e9564'][Math.floor(rand() * 3)] });
-          trims.push({ position: [streetX + side * 3.4, 0.35, -(s + offset)], scale: [2.4, 0.65, 2.4], color: '#acb1a5' });
-        }
-        poles.push({ position: [streetX, 4.4, -s], scale: [0.12, 8.8, 0.12], color: '#626c6a' });
-        poles.push({ position: [streetX - side * 1.2, 8.7, -s], scale: [2.5, 0.12, 0.12], color: '#626c6a' });
-        lamps.push({ position: [streetX - side * 2.3, 8.6, -s], scale: [0.7, 0.12, 0.35], color: '#e0ded2' });
-        if (!intersection && block % 2 === 0) parked.push({ position: [streetX + side * 5.7, 0.8, -s + 8], scale: [1.9, 1.1, 4.3], color: '#858e8b' });
+      }
+      for (let j = -2; j <= 2; j++) {
+        add(details, face + 0.1, h / 2 + 2, s + j * 3, 0.24, h - 4, 0.28, wall);
+        add(details, x + j * 2.4, h / 2 + 2, s - depth / 2 - 0.1, 0.26, h - 4, 0.26, wall);
       }
     }
-    for (let s = Math.ceil(start / 8) * 8; s < end; s += 8) {
-      const nearJunction = Math.abs(((s - ROAD.firstSignal + 160) % 320 + 320) % 320 - 160) < 10;
-      if (!nearJunction) for (const offset of [-ROAD.laneWidth / 2, ROAD.laneWidth / 2]) markings.push({ position: [roadCenter(s) + offset, 0.025, -s], scale: [0.1, 0.012, 3.8], color: '#dddcd2', rotation: -roadHeading(s) });
+    // A second skyline across the inlet gives parallax without distant window meshes.
+    const height = 14 + rand() ** 2 * 63, farX = 116 + rand() * 36;
+    add(details, farX, height / 2, s, 15, height, 18, '#839eaf');
+    add(details, farX, height, s, 10, 5, 12, '#abc1cb');
+    add(hills, 192, -10, s, 57, 45 + rand() * 48, 63, '#699096');
+    add(hills, -93, -12, s, 41, 54 + rand() * 36, 55, '#6a8f88');
+    if (junctionDistance(s) < 11) continue;
+    const palmX = center + 8.8, palmH = 5.3 + rand() * 2.8, scale = 0.88 + rand() * 0.35;
+    add(trunks, palmX, palmH / 2, s, 0.16, palmH, 0.16, '#806046');
+    add(palms, palmX, palmH, s, scale, scale, scale, '#ffffff', rand() * 6);
+    add(blocks, palmX, 0.36, s, 2, 0.42, 3.2, chalk);
+    for (const side of [-1, 1]) add(greenery, palmX, 0.56, s + side * 0.78, 0.88, 0.55, 0.8, '#719838');
+    const treeX = center - 9.6;
+    add(trunks, treeX, 1.9, s, 0.21, 3.8, 0.21, '#674930');
+    for (let k = 0; k < 7; k++) {
+      add(greenery, treeX + Math.cos(k) * 1.3, 4 + rand() * 1.8, s + Math.sin(k) * 1.65, 1.7, 2.1, 1.8, ['#639044', '#47783c', '#88a641'][k % 3]);
     }
-    for (let i = Math.floor((start - ROAD.firstSignal) / 320); i < Math.ceil((end - ROAD.firstSignal) / 320); i++) {
-      const s = ROAD.firstSignal + i * 320;
-      crossRoads.push({ position: [roadCenter(s), 0.009, -s], scale: [170, 0.012, 15], color: '#626b6b' });
-      for (const shift of [-10, 10]) for (let x = -5.3; x < 5.5; x += 1.25) markings.push({ position: [roadCenter(s) + x, 0.03, -(s + shift)], scale: [0.65, 0.012, 3], color: '#e2dfd5' });
-      markings.push({ position: [roadCenter(s - 14), 0.03, -(s - 14)], scale: [11.2, 0.012, 0.25], color: '#eee9dc' });
+    const pole = roadCenter(s - 3) - curb - 0.5;
+    add(details, pole, 3.75, s - 3, 0.12, 7.5, 0.12, steel);
+    add(details, pole + 1.05, 7.5, s - 3, 2.25, 0.12, 0.13, steel);
+    add(details, pole + 2.1, 7.46, s - 3, 1, 0.14, 0.35, steel);
+    add(details, pole + 2.12, 7.37, s - 3, 0.9, 0.06, 0.31, chalk);
+    add(details, pole - 0.52, 5.8, s - 3, 0.92, 2.3, 0.04, n % 2 ? '#e55d31' : '#008f92');
+    add(details, pole - 0.52, 5.12, s - 3.03, 0.92, 0.14, 0.05, chalk);
+  }
+  for (let s = Math.ceil(start / 4) * 4; s < end; s += 4) {
+    const center = roadCenter(s), rot = -roadHeading(s);
+    const rail = center + 12.7;
+    add(details, rail, 0.7, s, 0.09, 1.25, 0.09, steel);
+    for (const y of [0.64, 1.28]) add(details, rail, y, s, 0.08, 0.08, 4.04, steel, rot);
+    if (junctionDistance(s) < 11) continue;
+    for (const side of [-1, 1]) {
+      add(details, center + side * curb, 0.11, s, 0.3, 0.22, 4.02, chalk, rot);
+      add(paint, center + side * (curb - 0.6), 0.026, s, 0.13, 0.012, 4.02, '#ffcd6b', rot);
+      if (s % 8 === 0 && junctionDistance(s) > 16) {
+        add(paint, center + side * ROAD.laneWidth / 2, 0.026, s, 0.14, 0.012, 3.6, chalk, rot);
+      }
     }
-    return { buildings, windows, darkGlass, trims, trees, trunks, markings, poles, lamps, crossRoads, parked };
-  }, [start, end]);
-  const half = ROAD.lanes * ROAD.laneWidth / 2;
-  return <group>
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.025, -(start + end) / 2]} receiveShadow><planeGeometry args={[2000, 2000]} /><meshStandardMaterial color="#b5b5a3" roughness={1} /></mesh>
-    <Surface start={start} end={end} inner={-half - 1.1} outer={half + 1.1} y={0.012} color="#525d61" texture={asphalt} />
-    {[-1, 1].map(side => <group key={side}>
-      <Surface start={start} end={end} inner={side * (half + 1.1)} outer={side * (half + 9.5)} y={0.12} color="#c5c5b7" />
-      <Surface start={start} end={end} inner={side * (half + 0.65)} outer={side * (half + 0.76)} y={0.025} color="#e1d9a9" />
-      <Surface start={start} end={end} inner={side * (half + 1.1)} outer={side * (half + 1.3)} y={0.22} color="#e1dfcf" />
-    </group>)}
-    <InstancedParts parts={parts.crossRoads} castShadow={false} /><InstancedParts parts={parts.buildings} /><InstancedParts parts={parts.windows} roughness={0.35} metalness={0.35} castShadow={false} />
-    <InstancedParts parts={parts.darkGlass} roughness={0.26} metalness={0.45} castShadow={false} /><InstancedParts parts={parts.trims} />
-    <InstancedParts parts={parts.trunks} geometry="cylinder" /><InstancedParts parts={parts.trees} geometry="sphere" />
-    <InstancedParts parts={parts.markings} castShadow={false} /><InstancedParts parts={parts.poles} /><InstancedParts parts={parts.lamps} /><InstancedParts parts={parts.parked} />
-    <Sign position={[roadCenter(chunk * 100 + 82) + 13, 5.8, -(chunk * 100 + 82)]} text="NORTH DISTRICT" color="#48645c" width={6} />
-    <Sign position={[roadCenter(chunk * 100 + 28) - 18, 4.6, -(chunk * 100 + 28)]} text="STUDIO / 26" color="#ae9471" width={7} />
-    <Sign position={[laneX(2, chunk * 100 + 140) + 3.5, 3.2, -(chunk * 100 + 140)]} text="60" color="#485f59" width={1.8} />
-  </group>;
+  }
+  const first = Math.max(0, Math.ceil((start - 32 - ROAD.firstSignal) / ROAD.signalSpacing));
+  for (let line = ROAD.firstSignal + first * ROAD.signalSpacing; line < end; line += ROAD.signalSpacing) {
+    const s = line + 14;
+    add(paint, roadCenter(s) - 36, 0.167, s, 59.5, 0.026, 15, '#4e5561');
+    for (const shift of [-10, 10]) for (let x = -5.3; x < 5.5; x += 1.18) {
+      add(paint, roadCenter(s + shift) + x, 0.03, s + shift, 0.62, 0.012, 3, chalk);
+    }
+    add(paint, roadCenter(line), 0.03, line, 11.5, 0.015, 0.36, chalk);
+  }
+  return { blocks, glass, details, paint, greenery, trunks, palms, hills };
 }
+
+function Bay({ start, end }: { start: number; end: number }) {
+  const sails = [];
+  for (let n = Math.ceil(start / 74); n * 74 < end; n++) {
+    const s = n * 74 + 31;
+    sails.push(<group key={n} position={[roadCenter(s) + 36 + Math.abs(n % 3) * 15, -0.5, -s]} rotation-y={0.6 + n}>
+      <mesh scale={[1, 1, 3.8]}><cylinderGeometry args={[1, 0.72, 1.6, 8]} /><meshStandardMaterial color="#f6edda" /></mesh>
+      <mesh position={[0, 5, 0]}><cylinderGeometry args={[0.055, 0.09, 10, 6]} /><meshStandardMaterial color="#66564e" /></mesh>
+      <mesh scale={[0.16, 1, 1]} position={[0, 5.25, 0]}><coneGeometry args={[2.9, 8.1, 4]} /><meshStandardMaterial color={n % 3 ? '#fffbec' : '#ed714e'} /></mesh>
+    </group>);
+  }
+  return sails;
+}
+
+export default memo(function CityEnvironment({ chunk }: { chunk: number }) {
+  const start = chunk * 100 - 100, end = chunk * 100 + 400;
+  const parts = useMemo(() => district(start, end), [start, end]);
+  const asphalt = useMemo(() => surfaceMap(false), []), water = useMemo(() => surfaceMap(true), []);
+  const crown = useMemo(() => palmGeometry(), []);
+  const surfaces = useMemo(() => [
+    { mesh: ribbon(start, end, -curb, curb, 0.012), map: asphalt },
+    { mesh: ribbon(start, end, -90, -curb, 0.15), color: '#d6cbbc' },
+    { mesh: ribbon(start, end, curb, 13, 0.15), color: '#e9dbc3' },
+    { mesh: ribbon(start, end, 11, 220, -0.55), map: water },
+  ], [start, end, asphalt, water]);
+  useEffect(() => () => surfaces.forEach(s => s.mesh.dispose()), [surfaces]);
+  useEffect(() => () => { asphalt.dispose(); water.dispose(); crown.dispose(); }, [asphalt, water, crown]);
+  return <group>
+    {surfaces.map(({ mesh, color, map }, i) => <mesh key={i} geometry={mesh} receiveShadow>
+      <meshStandardMaterial color={color} map={map} roughness={map === water ? 0.32 : 0.95} />
+    </mesh>)}
+    <InstancedParts parts={parts.blocks} />
+    <InstancedParts parts={parts.details} castShadow={false} />
+    <InstancedParts parts={parts.glass} roughness={0.28} metalness={0.12} castShadow={false} />
+    <InstancedParts parts={parts.trunks} geometry="cylinder" />
+    <InstancedParts parts={parts.greenery} geometry="sphere" />
+    <InstancedParts parts={parts.palms} geometry={crown} />
+    <InstancedParts parts={parts.paint} castShadow={false} />
+    <InstancedParts parts={parts.hills} geometry="sphere" castShadow={false} />
+    <Bay start={start} end={end} />
+  </group>;
+});

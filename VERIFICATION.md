@@ -2,6 +2,14 @@
 
 Last updated: 2026-12-20.
 
+## Marina Boulevard update
+
+- TypeScript, ESLint, production build and 78 offline Vitest tests passed. The red-signal tests step Rapier at 0.5×, 1× and 2×, check bumper clearance at rest and require movement after green.
+- In paired live `/api/jev` checks with the same clear road and speed of 10 m/s, `jev-1.14.0` chose `ACCELERATE` for a red light 180 m away (363 ms) and `BRAKE` at 20 m (312 ms). These are individual observations, not guarantees about future responses.
+- All five production browser tests passed, including a live switch from City flow to Lane closure at 2×. The server cancelled the old session's pending request and logged eight fresh decisions in the new session (281–521 ms). A moving screenshot also exposed a camera/vehicle update-order issue; the simulation now advances before vehicle meshes sample the pose.
+
+## Original implementation
+
 - TypeScript: passed.
 - ESLint: passed.
 - Vitest: 72 tests passed; the two opt-in live tests are skipped by the offline suite.

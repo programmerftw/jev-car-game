@@ -1,42 +1,97 @@
 'use client';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { Sky } from '@react-three/drei';
-import { useMemo, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { SimulationManager } from '@/engine/simulation/SimulationManager';
 import { roadCenter, signalAt } from '@/engine/world/RoadNetwork';
+import { lerp } from '@/engine/math';
 import { bottleneckPosition } from '@/engine/traffic/TrafficSimulation';
 import CityEnvironment from './CityEnvironment';
 import { EgoVehicle, TrafficVehicles } from './Vehicles';
 export type CameraMode = 'chase' | 'aerial' | 'hood';
+
+function Skyline() {
+  const sky = useRef<THREE.Mesh>(null);
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 8;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d')!;
+    const gradient = ctx.createLinearGradient(0, 0, 0, 256);
+    gradient.addColorStop(0, '#2772c6');
+    gradient.addColorStop(0.77, '#62b4ed');
+    gradient.addColorStop(0.94, '#bfe4f6');
+    gradient.addColorStop(1, '#fff3dc');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 8, 512);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return map;
+  }, []);
+  useEffect(() => () => texture.dispose(), [texture]);
+  useFrame(({ camera }) => sky.current?.position.copy(camera.position));
+  return <mesh ref={sky} renderOrder={-1}>
+    <sphereGeometry args={[500, 32, 32]} />
+    <meshBasicMaterial map={texture} side={THREE.BackSide} depthWrite={false} fog={false} toneMapped={false} />
+  </mesh>;
+}
+
 function Scene({ engine, cameraMode, quality }: { engine: SimulationManager; cameraMode: CameraMode; quality: 'high' | 'low' }) {
   const [chunk, setChunk] = useState(0);
   const light = useRef<THREE.DirectionalLight>(null), signal = useRef<THREE.Group>(null), red = useRef<THREE.MeshStandardMaterial>(null), green = useRef<THREE.MeshStandardMaterial>(null), cones = useRef<THREE.Group>(null);
   const cameraTarget = useMemo(() => new THREE.Vector3(), []), cameraPosition = useMemo(() => new THREE.Vector3(), []);
   const initialized = useRef(false), priorMode = useRef(cameraMode), priorSession = useRef(engine.session);
-  useFrame(({ camera }, delta) => {
-    engine.advance(delta);
+  const invalidate = useThree(state => state.invalidate);
+  const playing = useRef(false);
+  useEffect(() => { invalidate(); }, [cameraMode, quality, invalidate]);
+  useEffect(() => engine.subscribe(invalidate), [engine, invalidate]);
+  // Run before all vehicle meshes, even when React mounts their effects first.
+  // At 2× a single stale frame can put the chase camera metres inside the car.
+  useFrame(({ camera, size }, delta) => {
+    // Only render continuously during playback. A wake-up frame must not
+    // advance physics by the time spent paused.
+    if (engine.running) {
+      engine.advance(playing.current ? delta : 0);
+      invalidate();
+    }
+    playing.current = engine.running;
     const ego = engine.physics.state, currentChunk = Math.floor(ego.s / 100);
     if (currentChunk !== chunk) setChunk(currentChunk);
-    const h = ego.heading;
-    if (cameraMode === 'aerial') { cameraPosition.set(ego.x + 15, 36, -ego.s + 24); cameraTarget.set(ego.x, 0, -ego.s - 35); }
-    else if (cameraMode === 'hood') { cameraPosition.set(ego.x + Math.sin(h) * 0.6, 1.45, -ego.s - Math.cos(h) * 0.6); cameraTarget.set(ego.x + Math.sin(h) * 50, 1.3, -ego.s - Math.cos(h) * 50); }
-    else { cameraPosition.set(ego.x - Math.sin(h) * 15 + 2.6, 7.7, -ego.s + Math.cos(h) * 15); cameraTarget.set(ego.x + Math.sin(h) * 25, 1.8, -ego.s - Math.cos(h) * 25); }
+    const prev = engine.physics.previous, a = engine.running ? engine.alpha : 1;
+    const x = lerp(prev.x, ego.x, a), s = lerp(prev.s, ego.s, a), h = lerp(prev.heading, ego.heading, a);
+    const dx = Math.sin(h), dz = Math.cos(h);
+    if (cameraMode === 'aerial') {
+      cameraPosition.set(x + 12, 32, -s + 20);
+      cameraTarget.set(x, 0, -s - 19);
+    } else if (cameraMode === 'hood') {
+      cameraPosition.set(x + dx * 1.55, 1.5, -s - dz * 1.55);
+      cameraTarget.set(x + dx * 50, 0.3, -s - dz * 50);
+    } else {
+      const distance = 8.4 + Math.max(0, 1.25 - size.width / size.height) * 3;
+      cameraPosition.set(x - dx * distance, 3.38, -s + dz * distance);
+      cameraTarget.set(x + dx * 16, -0.25, -s - dz * 16);
+    }
     const snap = !initialized.current || priorMode.current !== cameraMode || priorSession.current !== engine.session;
-    if (snap) camera.position.copy(cameraPosition); else camera.position.lerp(cameraPosition, 1 - Math.exp(-delta * 5));
+    // Interpolate the same pose as the car. World-space smoothing alone lets
+    // the vehicle pull away from its camera at higher simulation speeds.
+    if (snap || cameraMode === 'hood') camera.position.copy(cameraPosition);
+    else {
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, cameraPosition.x, 8, delta);
+      camera.position.z = cameraPosition.z;
+    }
     camera.lookAt(cameraTarget); initialized.current = true; priorMode.current = cameraMode; priorSession.current = engine.session;
-    if (light.current) { light.current.position.set(ego.x - 35, 65, -ego.s - 25); light.current.target.position.set(ego.x, 0, -ego.s - 70); light.current.target.updateMatrixWorld(); }
-    const sig = signalAt(ego.s, engine.clock.time);
-    if (signal.current) signal.current.position.set(roadCenter(sig.position), 0, -sig.position);
+    if (light.current) { light.current.position.set(x + 42, 48, -s - 5); light.current.target.position.set(x, 0, -s - 28); light.current.target.updateMatrixWorld(); }
+    const sig = signalAt(s - 38, engine.clock.time);
+    if (signal.current) signal.current.position.set(roadCenter(sig.position + 21), 0, -sig.position - 21);
     if (red.current) { red.current.emissiveIntensity = sig.state === 'red' ? 3 : 0; red.current.color.set(sig.state === 'red' ? '#ff493a' : '#402d2b'); }
     if (green.current) { green.current.emissiveIntensity = sig.state === 'green' ? 3 : 0; green.current.color.set(sig.state === 'green' ? '#8be6b1' : '#2c423a'); }
-    if (cones.current) { const s = bottleneckPosition(ego.s); cones.current.visible = engine.density === 'bottleneck'; cones.current.position.set(roadCenter(s) + 3.8, 0, -s); }
-  });
+    if (cones.current) { const barrier = bottleneckPosition(s - 18); cones.current.visible = engine.density === 'bottleneck'; cones.current.position.set(roadCenter(barrier) + 3.8, 0, -barrier); }
+  }, -1);
   return <>
-    <color attach="background" args={['#c7d5d9']} /><fog attach="fog" args={['#c7d5d9', 100, 410]} />
-    <Sky distance={10000} sunPosition={[-35, 40, -30]} turbidity={6} rayleigh={0.65} mieCoefficient={0.008} mieDirectionalG={0.8} />
-    <hemisphereLight args={['#d2e7ef', '#9d957f', 2.3]} />
-    <directionalLight ref={light} position={[-35, 65, -25]} intensity={3.2} color="#fff0d5" castShadow={quality === 'high'} shadow-mapSize={[2048, 2048]} shadow-camera-left={-70} shadow-camera-right={70} shadow-camera-top={100} shadow-camera-bottom={-70} shadow-camera-near={1} shadow-camera-far={220} shadow-bias={-0.0004} shadow-normalBias={0.06} />
+    <color attach="background" args={['#c5dfea']} /><fog attach="fog" args={['#c5dfea', 55, 290]} />
+    <Skyline />
+    <hemisphereLight args={['#d2e7ff', '#bba495', 1.9]} />
+    <directionalLight ref={light} position={[42, 48, -5]} intensity={3.15} color="#ffedd0" castShadow={quality === 'high'} shadow-mapSize={[2048, 2048]} shadow-camera-left={-45} shadow-camera-right={45} shadow-camera-top={48} shadow-camera-bottom={-48} shadow-camera-near={0.5} shadow-camera-far={155} shadow-bias={-0.0002} shadow-normalBias={0.035} />
     <CityEnvironment chunk={chunk} /><TrafficVehicles engine={engine} /><EgoVehicle engine={engine} />
     <group ref={signal}>
       <mesh position={[6.5, 4, 0]} castShadow><cylinderGeometry args={[0.09, 0.12, 8, 8]} /><meshStandardMaterial color="#657473" /></mesh>
@@ -49,6 +104,6 @@ function Scene({ engine, cameraMode, quality }: { engine: SimulationManager; cam
     <group ref={cones}>{[-1.3, -0.65, 0, 0.65, 1.3].map(x => <group key={x} position={[x, 0, 0]}><mesh position={[0, 0.1, 0]}><boxGeometry args={[0.46, 0.2, 0.46]} /><meshStandardMaterial color="#3d403d" /></mesh><mesh position={[0, 0.5, 0]}><coneGeometry args={[0.2, 0.85, 8]} /><meshStandardMaterial color="#e99342" /></mesh><mesh position={[0, 0.52, 0]}><cylinderGeometry args={[0.12, 0.15, 0.14, 8]} /><meshStandardMaterial color="#f3edda" /></mesh></group>)}</group>
   </>;
 }
-export default function GameCanvas(props: { engine: SimulationManager; cameraMode: CameraMode; quality: 'high' | 'low' }) {
-  return <Canvas aria-label="3D autonomous urban driving simulation" shadows={props.quality === 'high'} dpr={props.quality === 'high' ? [1, 1.5] : 1} camera={{ fov: 55, near: 0.1, far: 650, position: [2.6, 7.7, 15] }} gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1 }}><Scene {...props} /></Canvas>;
-}
+export default memo(function GameCanvas(props: { engine: SimulationManager; cameraMode: CameraMode; quality: 'high' | 'low' }) {
+  return <Canvas aria-label="3D autonomous urban driving simulation" frameloop="demand" shadows={props.quality === 'high'} dpr={props.quality === 'high' ? [1, 1.5] : 1} camera={{ fov: 54, near: 0.1, far: 650, position: [0, 3.38, 8.4] }} gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1 }}><Scene {...props} /></Canvas>;
+});
