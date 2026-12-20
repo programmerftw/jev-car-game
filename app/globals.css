@@ -9,16 +9,27 @@
   --text: #f4f6fa;
   --accent: #c1fa72;
   --amber: #ffbc70;
-  --edge: clamp(16px, 1.7vw, 30px);
+  --edge: clamp(10px, 1.5vw, 28px);
+  --header: clamp(52px, 7.2vh, 74px);
+  --sidebar: clamp(260px, 22vw, 400px);
+  --gap: clamp(8px, 1.1vw, 14px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 * { box-sizing: border-box }
+html, body { min-height: 100%; }
+html { height: 100%; }
 body {
   margin: 0;
+  min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
   font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 button, select { cursor: pointer; color: inherit; font: inherit; touch-action: manipulation }
 button, .select {
@@ -32,20 +43,25 @@ button, .select {
 button:hover:not(:disabled), .select:hover { background: #ffffff0d; color: white }
 button:disabled { cursor: default; opacity: .48 }
 button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
-select { appearance: none; background: transparent; border: 0 }
+select { appearance: none; background: transparent; border: 0; max-width: 100% }
 option { background: var(--panel) }
 svg { flex-shrink: 0 }
 b { font-weight: 550; color: var(--text) }
 h1, h2, h3 { font-weight: 600; line-height: 1.2; letter-spacing: -.035em }
-h2 { font-size: 16px }
-main { max-width: 2300px; margin: auto; padding: 0 var(--edge) var(--edge) }
+h2 { font-size: clamp(15px, 1.2vw, 16px) }
+main {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--safe-top)) calc(var(--edge) + var(--safe-right)) calc(var(--edge) + var(--safe-bottom)) calc(var(--edge) + var(--safe-left));
+}
 header, h1, .help, .controls, .tools, .place, .place time, .trip, .metrics,
 .action, .section-heading, .connection, .confidence, .road, .road p, .safety, .history li, dialog label {
   display: flex;
   align-items: center;
 }
-header { height: 74px; gap: 15px }
-h1 { gap: 11px; font-size: 22px; letter-spacing: -.055em }
+header { flex: none; min-height: var(--header); gap: clamp(8px, 1.2vw, 15px) }
+h1 { gap: 11px; font-size: clamp(18px, 2vw, 22px); letter-spacing: -.055em }
 .subhead { border-left: 1px solid #ffffff26; padding-left: 16px; color: var(--muted); font-size: 13px }
 .help { font-size: 13px; margin-left: auto; color: #c3cad3; padding: 10px; border-radius: 8px }
 .icon, .scenario, .rates, .wave, .primary {
@@ -57,12 +73,13 @@ h1 { gap: 11px; font-size: 22px; letter-spacing: -.055em }
 .icon { width: 42px; color: #d4d9df }
 header .icon { width: 36px; height: 36px }
 .workspace {
+  flex: 1 1 auto;
+  min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(300px, 23vw, 370px);
-  grid-template-rows: minmax(0, 1fr) 76px;
-  gap: 14px;
-  height: calc(100dvh - 74px - var(--edge));
-  min-height: 595px;
+  grid-template-columns: minmax(0, 1fr) var(--sidebar);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--gap);
+  height: calc(100dvh - var(--header) - var(--edge) - var(--safe-top) - var(--safe-bottom));
 }
 .viewport, .controls, .monitor {
   min-width: 0;
@@ -71,7 +88,7 @@ header .icon { width: 36px; height: 36px }
   overflow: hidden;
   background: var(--panel);
 }
-.viewport { position: relative; isolation: isolate; background: #abcfe0; color: white }
+.viewport { position: relative; isolation: isolate; background: #abcfe0; color: white; min-height: 0 }
 .viewport > div:first-child { position: absolute !important; inset: 0 }
 .viewport::after {
   content: "";
@@ -83,7 +100,7 @@ header .icon { width: 36px; height: 36px }
 }
 .glass {
   position: absolute;
-  top: 18px;
+  top: clamp(10px, 1.6vw, 18px);
   height: 38px;
   background: #0c121bc4;
   backdrop-filter: blur(14px);
@@ -92,31 +109,38 @@ header .icon { width: 36px; height: 36px }
   font-size: 12px;
   font-weight: 500;
 }
-.place { left: 18px; gap: 8px; padding: 0 13px; pointer-events: none }
+.place { left: clamp(10px, 1.6vw, 18px); gap: 8px; padding: 0 13px; pointer-events: none; max-width: calc(100% - 220px) }
 .place > svg { color: var(--accent) }
 .place time { gap: 6px; margin-left: 5px; padding-left: 13px; border-left: 1px solid #fff3; color: #e1e6ed }
-.tools { right: 18px; padding: 0 3px }
+.tools { right: clamp(10px, 1.6vw, 18px); padding: 0 3px; max-width: calc(100% - 20px) }
 .tools button { width: 34px; height: 32px; border-radius: 7px }
 .select { position: relative; gap: 0 }
 .select svg { position: absolute; pointer-events: none }
 .select svg:first-child { left: 12px }
 .select svg:last-child { right: 11px }
-.select select { padding: 0 35px 0 39px; width: 100%; height: 100% }
+.select select { padding: 0 35px 0 39px; width: 100%; height: 100%; min-width: 0 }
 .tools .select { height: 32px; border-radius: 7px; margin-right: 3px }
 .tools .select::after { content: ""; position: absolute; right: -2px; height: 16px; width: 1px; background: #fff3 }
-.speed, .trip { position: absolute; z-index: 1; bottom: 28px; pointer-events: none; text-shadow: 0 2px 12px #09122250 }
-.speed { left: 30px; font-size: clamp(50px, 5vw, 80px); font-weight: 550; letter-spacing: -.065em; line-height: 1 }
-.speed span { font-size: 15px; margin-left: 9px; letter-spacing: -.01em; font-weight: 450 }
+.speed, .trip { position: absolute; z-index: 1; bottom: clamp(14px, 3vh, 28px); pointer-events: none; text-shadow: 0 2px 12px #09122250 }
+.speed { left: clamp(14px, 2.4vw, 30px); font-size: clamp(36px, 5.4vw, 80px); font-weight: 550; letter-spacing: -.065em; line-height: 1 }
+.speed span { font-size: clamp(12px, 1.2vw, 15px); margin-left: 9px; letter-spacing: -.01em; font-weight: 450 }
 .ticks { display: flex; gap: 4px; margin: 13px 0 0 3px; transform: skew(-14deg) }
 .ticks i { width: 3px; height: 10px; background: #ffffff52 }
 .ticks .lit { background: var(--accent) }
-.trip { right: 30px; gap: 26px; font-size: 12px; color: #e3e6ec }
-.trip b { display: block; font-size: 23px; margin-top: 2px; letter-spacing: -.04em; line-height: 1.2 }
+.trip { right: clamp(14px, 2.4vw, 30px); gap: clamp(12px, 2vw, 26px); font-size: 12px; color: #e3e6ec }
+.trip b { display: block; font-size: clamp(16px, 1.8vw, 23px); margin-top: 2px; letter-spacing: -.04em; line-height: 1.2 }
 .trip span { font-size: 15px; font-weight: 400; color: #c9d1db }
-.controls { gap: 10px; padding: 0 16px; grid-area: 2 / 1; color: #dbe0e6 }
-.primary { min-width: 162px; padding: 0 16px; background: var(--accent); color: #15200a; font-weight: 650; border: 0 }
+.controls {
+  gap: 10px;
+  padding: 10px 16px;
+  grid-area: 2 / 1;
+  color: #dbe0e6;
+  min-height: 66px;
+  flex-wrap: wrap;
+}
+.primary { min-width: min(162px, 100%); padding: 0 16px; background: var(--accent); color: #15200a; font-weight: 650; border: 0 }
 .primary:hover:not(:disabled) { background: #d4ff9c; color: #121e06 }
-.scenario { margin-left: 8px }
+.scenario { margin-left: 8px; min-width: 0 }
 .rates { display: flex; padding: 3px; align-items: stretch; color: var(--muted) }
 .rates button { padding: 0 12px; min-width: 40px; border-radius: 6px }
 .rates button[aria-pressed=true] { background: #ffffff1a; color: var(--text); font-weight: 600 }
@@ -127,30 +151,33 @@ header .icon { width: 36px; height: 36px }
   flex-direction: column;
   overflow: auto;
   scrollbar-width: thin;
-  --pad: clamp(18px, 1.6vw, 26px);
+  --pad: clamp(14px, 1.5vw, 26px);
+  min-height: 0;
 }
 .monitor section { padding: var(--pad); border-bottom: 1px solid var(--line) }
-.section-heading, .confidence, .metrics, .road, dialog label { justify-content: space-between }
-.section-heading h2 { font-size: 19px }
-.connection { gap: 7px; font-size: 12px; color: var(--muted) }
+.section-heading, .confidence, .metrics, .road, dialog label { justify-content: space-between; gap: 10px }
+.section-heading { flex-wrap: wrap }
+.section-heading h2 { font-size: clamp(16px, 1.4vw, 19px) }
+.connection { gap: 7px; font-size: 12px; color: var(--muted); min-width: 0 }
 .dot { display: block; width: 7px; height: 7px; background: #86919f; border-radius: 50%; flex-shrink: 0 }
 .dot.green { background: #78e7ab; box-shadow: 0 0 9px #78e7ab35 }
 .dot.amber { background: var(--amber) }
 .dot.red { background: #ff776b }
-.action { gap: 13px; margin: 30px 0 23px }
+.action { gap: 13px; margin: clamp(14px, 2.4vh, 30px) 0 clamp(12px, 2vh, 23px) }
 .action > span { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; background: #c1fa7210; color: var(--accent) }
 .action small, .metrics, .confidence, .road p, dialog p { color: var(--muted); font-size: 12px }
 .action h3 { font-size: clamp(18px, 1.45vw, 23px); margin-top: 3px }
 .track { margin: 9px 0 19px; height: 4px; background: #ffffff12; border-radius: 3px; overflow: hidden }
 .track div { background: var(--accent); height: 100%; transition: width .25s }
+.metrics { flex-wrap: wrap }
 .metrics b { display: block; margin-top: 4px; font-size: 17px; font-weight: 500; letter-spacing: -.03em }
 .road { gap: 18px }
-.road > div { flex: 1 }
-.road p { margin-top: 15px; gap: 8px }
+.road > div { flex: 1; min-width: 0 }
+.road p { margin-top: 15px; gap: 8px; flex-wrap: wrap }
 .road p .dot { margin: 0 4px }
 .road b { margin-left: auto; white-space: nowrap }
-.map { width: 82px; background: #121519; border-radius: 8px; mask-image: linear-gradient(transparent,black 16%,black 90%,transparent) }
-.history { flex: 1; display: flex; flex-direction: column; min-height: 148px }
+.map { width: clamp(64px, 8vw, 82px); height: auto; background: #121519; border-radius: 8px; mask-image: linear-gradient(transparent,black 16%,black 90%,transparent) }
+.history { flex: 1; display: flex; flex-direction: column; min-height: 120px }
 .history ol { margin-top: 10px; flex: 1 0 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #404750 transparent }
 .history li { gap: 10px; font-size: 13px; padding: 13px 0; border-bottom: 1px solid var(--line) }
 .history li:last-child { border-bottom: 0 }
@@ -162,13 +189,13 @@ header .icon { width: 36px; height: 36px }
 .empty { flex: 1; font-size: 13px }
 .empty p { max-width: 190px }
 .empty svg { color: #68717d }
-.safety { min-height: 56px; gap: 9px; padding: 12px var(--pad); color: #c0c9d4; font-size: 12px }
+.safety { min-height: 48px; gap: 9px; padding: 12px var(--pad); color: #c0c9d4; font-size: 12px }
 .safety svg { color: var(--accent) }
 .error, .rejected small, .rejected > span:first-child, .history .rejected > svg { color: var(--amber) }
 .error { font-size: 12px; margin-top: 18px }
 .error button { display: block; margin-top: 5px; text-decoration: underline; opacity: 1 }
 .loading { min-height: 100dvh; background: var(--bg) }
-dialog { margin: auto; max-width: min(430px, calc(100vw - 30px)); width: 100%; padding: 30px; border: 1px solid #fff2; background: var(--panel); color: var(--text); border-radius: 17px }
+dialog { margin: auto; max-width: min(430px, calc(100vw - 30px)); width: 100%; max-height: min(80dvh, 640px); overflow: auto; padding: clamp(18px, 4vw, 30px); border: 1px solid #fff2; background: var(--panel); color: var(--text); border-radius: 17px }
 dialog::backdrop { background: #05070bbb; backdrop-filter: blur(6px) }
 dialog h2 { font-size: 21px; margin-bottom: 28px }
 dialog p { line-height: 1.7; margin-top: 16px; font-size: 14px }
@@ -179,68 +206,112 @@ dialog select { appearance: auto; border-radius: 7px; background: #ffffff0c; pad
 .fullscreen header, .fullscreen .monitor { display: none }
 .fullscreen .workspace { grid-template-columns: 1fr; height: 100dvh; gap: 0 }
 .fullscreen .viewport, .fullscreen .controls { border-radius: 0 }
+.fullscreen .controls { grid-column: 1 / -1 }
 
-@media (max-width: 1120px) {
-  .controls { gap: 7px; padding: 0 11px }
-  .wave span { display: none }
-  .wave { padding: 0; width: 40px }
-  .rates button { padding: 0 8px; min-width: 33px }
-  .scenario { margin-left: 0 }
-  .primary { min-width: 146px; padding: 0 11px }
+/* Compact landscape and short windows: keep the drive visible and controls on screen. */
+@media (max-height: 640px) {
+  :root { --header: 48px; --edge: 8px; --gap: 8px }
+  header { min-height: var(--header) }
+  .workspace {
+    height: calc(100dvh - var(--header) - var(--edge) - var(--safe-top) - var(--safe-bottom));
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .icon, .scenario, .rates, .wave, .primary { height: 38px }
+  .monitor section { padding-block: 12px }
+  .action { margin: 12px 0 }
+  .action > span { width: 38px; height: 38px }
+  .track { margin-bottom: 10px }
+  .map { width: 62px }
+  .road p { margin-top: 8px }
+  .safety { min-height: 40px; padding-block: 8px }
+  .speed { font-size: clamp(32px, 6vh, 52px) }
+  .ticks { margin-top: 8px }
+  .ticks i { height: 7px }
 }
-@media (max-height: 790px) {
-  header { height: 60px }
-  .workspace { height: calc(100dvh - 60px - var(--edge)); min-height: 550px; grid-template-rows: minmax(0, 1fr) 66px; gap: 10px }
-  .monitor section { padding-block: 15px }
-  .action { margin: 18px 0 }
-  .track { margin-bottom: 12px }
-  .map { width: 66px }
-  .road p { margin-top: 11px }
-  .safety { min-height: 44px }
-}
-@media (max-width: 930px) {
-  .workspace { height: auto; display: flex; flex-direction: column; min-height: 0 }
-  .viewport { height: clamp(380px, 61dvh, 720px) }
-  .controls { min-height: 68px }
-  .wave { width: auto; padding: 0 14px }
-  .wave span { display: inline }
-  .monitor { display: grid; grid-template-columns: 1fr 1fr }
+
+/* Narrow or portrait screens stack the drive, controls, and dashboard. */
+@media (max-width: 860px), (orientation: portrait) and (max-width: 1180px) {
+  html, body, main { height: auto; min-height: 100dvh }
+  .workspace {
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .viewport { height: clamp(240px, 54dvh, 680px); min-height: 240px }
+  .controls { min-height: 64px }
+  .monitor { display: grid; grid-template-columns: 1fr 1fr; overflow: visible }
   .monitor .decision { border-right: 1px solid var(--line) }
-  .monitor .history { grid-column: 1 / -1; height: 220px }
+  .monitor .history { grid-column: 1 / -1; min-height: 180px; max-height: 280px }
   .safety { grid-column: 1 / -1 }
-  .fullscreen .viewport { flex: 1 }
+  .fullscreen .workspace { height: 100dvh }
+  .fullscreen .viewport { flex: 1; height: auto; min-height: 0 }
 }
+
+@media (orientation: landscape) and (max-height: 640px) and (min-width: 640px) {
+  html, body, main { height: 100%; min-height: 100dvh }
+  .workspace {
+    height: calc(100dvh - var(--header) - var(--edge) - var(--safe-top) - var(--safe-bottom));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 34vw);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .viewport { height: auto; min-height: 0 }
+  .controls { grid-column: 1 / -1 }
+  .monitor { display: flex; grid-area: 1 / 2; overflow: auto }
+  .monitor .decision { border-right: 0 }
+  .monitor .history { grid-column: auto; max-height: none; min-height: 80px }
+  .safety { grid-column: auto }
+}
+
+/* Phone-sized portrait and narrow devices. */
 @media (max-width: 680px) {
-  :root { --edge: 10px }
-  header { height: 60px; padding: 0 3px; gap: 6px }
-  h1 { font-size: 20px }
+  :root { --edge: 10px; --header: 56px }
+  header { min-height: var(--header); gap: 6px }
   h1 svg { width: 28px; height: 28px }
   .subhead, .help span, .place > svg, .place > span, .wave span { display: none }
   .workspace { gap: 10px }
-  .viewport { height: clamp(335px, 53dvh, 560px) }
-  .glass { top: 11px; height: 36px }
-  .tools { right: 11px }
-  .place { left: 11px; padding: 0 10px }
+  .viewport { height: clamp(250px, 48dvh, 520px) }
+  .glass { height: 36px }
+  .place { max-width: calc(100% - 168px); padding: 0 10px }
   .place time { margin: 0; padding: 0; border: 0 }
-  .speed { left: 15px; bottom: 17px; font-size: 42px }
   .speed span { font-size: 12px; margin-left: 6px }
   .ticks { gap: 2px; margin-top: 8px }
   .ticks i { width: 2px; height: 6px }
-  .trip { right: 15px; bottom: 16px; gap: 14px; font-size: 11px }
+  .trip { gap: 14px; font-size: 11px }
   .trip b { font-size: 17px }
   .trip span { font-size: 12px }
   .monitor { display: flex }
   .monitor .decision { border-right: 0 }
-  .monitor .history { flex: auto }
-  .action { margin: 18px 0 }
-  .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px; gap: 8px }
-  .primary { grid-area: 1 / 1 / 2 / 3; margin-right: 100px; min-width: 0 }
-  .controls .icon, .wave { grid-area: 1 / 2; width: 42px; justify-self: end }
-  .controls .icon { margin-right: 50px }
+  .monitor .history { max-height: none }
+  .controls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; padding: 10px; gap: 8px }
+  .primary { grid-column: 1 / -1; min-width: 0 }
   .scenario, .rates { min-width: 0; font-size: 12px }
-  .rates button { flex: 1; padding: 0 4px }
+  .scenario { margin-left: 0 }
+  .rates button { flex: 1; padding: 0 8px }
+  .wave { margin-left: 0; width: 42px; padding: 0 }
   .scenario select { padding: 0 22px 0 30px }
   .scenario svg:first-child { left: 7px }
   .scenario svg:last-child { right: 6px }
 }
+
+@media (max-width: 420px) {
+  .controls { grid-template-columns: 1fr 1fr auto }
+  .rates { grid-column: 1 / 3 }
+  select { font-size: 16px }
+}
+
+@media (min-width: 1800px) {
+  :root { --sidebar: clamp(340px, 18vw, 440px); --header: 78px }
+  h1 { font-size: 24px }
+}
+
+@media (min-aspect-ratio: 21/9) and (min-width: 1400px) {
+  :root { --sidebar: clamp(320px, 16vw, 420px) }
+}
+
+.fullscreen .workspace { display: grid; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; gap: 0 }
+.fullscreen .viewport { height: auto; min-height: 0; flex: 1 }
+.fullscreen .controls { grid-column: 1 / -1; border-radius: 0 }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }

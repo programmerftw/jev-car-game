@@ -57,7 +57,7 @@ npm run build
 npm start
 ```
 
-Deploy the Next.js application to a Node-capable host (for example Vercel or a Node container), with the three environment variables configured on the server. This is not a static export. `/api/jev` uses the Node runtime and requires up to 15 seconds of request duration; the upstream timeout is 6 seconds. No database is required. Use Node 22.12 or later.
+Deploy the Next.js application to a Node-capable host (for example Vercel or a Node container), with the three environment variables configured on the server. This is not a static export. `/api/jev` uses the Node runtime and allows up to 30 seconds of request duration; the upstream timeout is 6 seconds. No database is required. Use Node 22.12 or later. Set `JEV_API_KEY`, `JEV_BASE_URL` and `JEV_MODEL` as server environment variables. Do not prefix the key with `NEXT_PUBLIC_`.
 
 For shared/public hosting, put the demonstration behind authentication and an external request quota. The process-local rate/concurrency guard is designed for one demonstrator; it is not a distributed rate limiter across serverless instances. The browser never chooses the upstream hostname, model, or API key.
 
