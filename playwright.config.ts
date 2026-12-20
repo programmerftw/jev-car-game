@@ -14,6 +14,7 @@ export default defineConfig({
     { name: 'lifecycle', grep: /initial city/ },
     { name: 'mobile', grep: /narrow screen/ },
     { name: 'outage', grep: /explicitly mocked connection loss/ },
+    { name: 'closure', grep: /switching to lane closure/ },
     { name: 'live', grep: /real Jev browser driving integration/ },
   ] : undefined,
   use: {

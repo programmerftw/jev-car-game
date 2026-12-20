@@ -1,4 +1,5 @@
 import { JEV, PHYSICS, ROAD } from '@/config/simulation';
+import { brakingDistance } from '@/engine/world/RoadNetwork';
 import { ACTIONS, type DrivingState, type JevDecision } from '@/types/simulation';
 export function validateDecision(decision: JevDecision, original: DrivingState, current: DrivingState, ageMs: number, lastLaneChange: number): string | null {
   if (!ACTIONS.includes(decision.action)) return 'Unknown action';
@@ -19,8 +20,8 @@ export function validateDecision(decision: JevDecision, original: DrivingState, 
   if (decision.action === 'ACCELERATE') {
     if (current.front.id !== original.front.id && (current.front.distance ?? Infinity) < 8 + current.ego.speed * 1.2) return 'New vehicle entered safety zone';
     if (current.front.ttc !== null && current.front.ttc < 2) return 'Critical front collision risk';
-    const stopDistance = 3 + current.ego.speed * 0.5 + current.ego.speed ** 2 / (2 * PHYSICS.comfortBrake);
-    if (current.environment.signal === 'red' && current.environment.signalDistance < stopDistance + 5) return 'Red signal within stopping distance';
+    const stopDistance = brakingDistance(current.ego.speed);
+    if (current.environment.signal === 'red' && current.environment.signalDistance <= stopDistance + 0.5) return 'Red signal within stopping distance';
     if (current.environment.obstacleDistance !== null && current.environment.obstacleDistance < stopDistance + 5) return 'Road obstacle within stopping distance';
   }
   return null;

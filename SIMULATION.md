@@ -6,7 +6,7 @@ All physical units are SI. Configuration is centralized in `config/simulation.ts
 
 Forward road distance `s` maps to world `z = -s`; positive x points toward the right lane. The road center is `14(1 − cos(s / 180))` meters. Its gentle slope remains below 0.078. `s` is longitudinal world distance rather than exact arc length; the difference is below 0.31%. Three lanes are 3.8 m wide. Every subsystem calls the same lane transform. Road headings and curvature use its derivatives. Rendering, sensors, physical barriers and traffic therefore agree on geometry.
 
-Signals repeat every 320 m starting at 210 m, with a 46-second cycle and an 18-second red phase. They create actual stopped queues through virtual stopped leaders. Roadside rails have Rapier colliders. Cross streets, storefronts, windows, sidewalks, crosswalks, signs, lights and vegetation are streamed around the ego vehicle.
+Stop lines repeat every 320 m starting at 210 m, with a 46-second cycle and an 18-second red phase. Each is 14 m before the junction center. Distance is measured from the front bumper. The ego vehicle targets 1.5 m of clearance, using a speed-dependent braking window instead of treating the line as another car. Surrounding traffic uses virtual stopped leaders. Roadside rails have Rapier colliders. Cross streets, waterfront buildings, sidewalks, crosswalks, lights and vegetation stream around the ego vehicle.
 
 ## Ego vehicle
 

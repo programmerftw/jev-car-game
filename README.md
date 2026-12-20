@@ -6,6 +6,8 @@ A browser-based 3D urban driving demonstration. TypeSafe Jev chooses the ego veh
 
 ![Jev Drive city and monitoring dashboard](docs/images/jev-drive.png)
 
+*Lane closure at 2×, captured in the deterministic browser test. The preview uses test decisions; normal driving requires live Jev responses.*
+
 ## Run locally
 
 Requires Node.js 22.12+ and a desktop browser with WebGL 2 and WebAssembly. Hardware acceleration is recommended.
@@ -23,13 +25,13 @@ The supplied `.env` is loaded by Next.js and is ignored by Git. No credential is
 
 ## Demonstrate traffic
 
-- **City flow:** mixed vehicles on a curved three-lane boulevard, with real traffic signals.
+- **City flow:** mixed vehicles on Marina Boulevard, a curved three-lane waterfront route with timed signals. Signal distances run from the front bumper to the painted line.
 - **Rush hour:** dense traffic queues behind red signals and slower vehicles.
 - **Stop & go:** an intermittent obstruction creates braking waves that propagate through the queue and then release.
 - **Lane closure:** cones obstruct the right lane and create a merge bottleneck.
 - **Brake wave:** temporarily slows a cluster of traffic ahead, making following-distance responses observable.
 
-Changing the scenario restarts the seeded world. The default seed is 2026. Decision scheduling uses real wall time (about one request per second); 2× simulation speed does not double API request frequency. Faster simulation may reject more replies as stale.
+Changing the scenario restarts the seeded world without changing playback speed. The default seed is 2026. Decision requests normally start one second apart at 0.5×/1× and 750 ms apart at 2× or when hazards change. Requests never overlap in a session. Switching scenarios cancels the old request and preserves minimum spacing and provider retry deadlines. Slow replies are checked against both wall time and simulated travel time.
 
 ## Validate
 
@@ -73,6 +75,6 @@ For shared/public hosting, put the demonstration behind authentication and an ex
 | `components/game` | Instanced city/traffic, vehicle model, chase camera |
 | `tests` | Unit, physical simulation, integration and browser verification |
 
-See [SPEC.md](SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md), [API_INTEGRATION.md](API_INTEGRATION.md), and [SIMULATION.md](SIMULATION.md), and [TESTING.md](TESTING.md). Original generated vehicle source and licensing are in [public/models/ATTRIBUTION.md](public/models/ATTRIBUTION.md).
+See [SPEC.md](SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md), [API_INTEGRATION.md](API_INTEGRATION.md), [SIMULATION.md](SIMULATION.md) and [TESTING.md](TESTING.md). The fastback and traffic are built locally in [VehicleGeometry.ts](components/game/VehicleGeometry.ts) and [TrafficGeometry.ts](components/game/TrafficGeometry.ts).
 
 This is an educational driving simulation with an idealized sensor state and a single boulevard. Cross streets are visual junctions with functioning signals; the ego vehicle follows the boulevard rather than planning turns onto side roads. The physics is a road-constrained bicycle model with spring suspension, not a full multibody tire/deformation simulator. Tests cover specified boundaries and failures; they do not certify real-world autonomous driving safety or guarantee every possible edge case.

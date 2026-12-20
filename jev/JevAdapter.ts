@@ -1,16 +1,27 @@
 import { JEV } from '@/config/simulation';
+import { brakingDistance } from '@/engine/world/RoadNetwork';
 import type { DrivingState, JevDecision } from '@/types/simulation';
 import { upstreamResponseSchema } from './JevDecisionSchema';
 
 export const ACTION_CRITERIA = {
-  ACCELERATE: 'Progressively increase speed toward the road speed limit when the current lane is clear. Choose this to begin moving from rest on a green signal with clear space.',
-  MAINTAIN: 'Hold current speed and lane when speed and following distance are already appropriate. Do not choose this at rest on a clear green road.',
-  BRAKE: 'Reduce speed or stop for a slower lead vehicle, unsafe gap, red light within stopping distance, obstacle, or immediate hazard.',
+  ACCELERATE: 'Increase speed toward the limit with room ahead, including when the light is distant. Start from rest when the gap opens and the stop line is not due.',
+  MAINTAIN: 'Hold appropriate cruising or following speed. Do not stay stopped when clear to move.',
+  BRAKE: 'Slow for an unsafe closing gap, imminent obstacle, or stopForSignal=true. Do not brake just because a distant light is red or another lane is closed.',
   CHANGE_LANE_LEFT: 'Move one lane left (lane index minus one) to improve progress only when left.available and left.safe are true, ego is moving and not already changing lanes.',
   CHANGE_LANE_RIGHT: 'Move one lane right (lane index plus one) to improve progress only when right.available and right.safe are true, ego is moving and not already changing lanes.',
 };
 export function buildRequest(state: DrivingState, model = 'jev-latest') {
-  return { model, state, questions: { driving_action: { type: 'choice', instructions: 'Select exactly one safe high-level action for the ego car in this urban driving simulation for the next second. Distances in meters, speeds in m/s, acceleration in m/s². Lane 0 is leftmost. Prioritize avoiding collisions, obeying red signals, then making progress up to the speed limit. A null gap means no detected vehicle. Prefer staying in lane unless an available safe adjacent lane offers materially better progress. Complete an existing lane change before starting another. Safety overrides can only brake. The ego vehicle has no independent progress planner: choose ACCELERATE to get moving when safe.', criteria: ACTION_CRITERIA } } };
+  const { environment, ego } = state;
+  const approach = brakingDistance(ego.speed) + Math.max(0.5, ego.speed * 0.6);
+  const context = {
+    ...state,
+    environment: {
+      ...environment,
+      stopForSignal: environment.signal === 'red' && environment.signalDistance <= approach,
+      brakingDistance: Math.round(brakingDistance(ego.speed) * 10) / 10,
+    },
+  };
+  return { model, state: context, questions: { driving_action: { type: 'choice', instructions: 'Choose one safe action. Units: m, m/s, m/s². Lane 0 is leftmost. A null gap is clear. Prevent collisions, obey stopForSignal (bumper to stop line), then make progress. If obstacleDistance is null, no barrier blocks your path. Merge left early from a closing right lane when safe. Otherwise prefer staying in lane. Finish a lane change before another. Only you can initiate acceleration; local safety can only restrict motion.', criteria: ACTION_CRITERIA } } };
 }
 export class JevError extends Error {
   constructor(public code: string, message: string, public status = 503, public retryAfterMs = 0) { super(message); this.name = 'JevError'; }

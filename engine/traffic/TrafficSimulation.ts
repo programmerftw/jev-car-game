@@ -5,7 +5,8 @@ import { idmAcceleration, VEHICLE_TYPES } from './IDMController';
 import { neighbours, observeLane, trafficParticipants, type Participant } from './LaneChangeController';
 import type { EgoState, TrafficVehicle, VehicleKind } from '@/types/simulation';
 
-export function bottleneckPosition(s: number) { return Math.floor((s + 30) / 480) * 480 + 155; }
+// Keep the physical barrier until the rear of even the longest vehicle is clear.
+export function bottleneckPosition(s: number) { return Math.ceil((s - 155 - 8) / 480) * 480 + 155; }
 export class TrafficSimulation {
   vehicles: TrafficVehicle[] = [];
   private random: () => number;
@@ -45,8 +46,8 @@ export class TrafficSimulation {
     const n = neighbours(v, lane, actors);
     let gap = n.frontGap, speed = n.front?.speed ?? v.speed;
     const add = (distance: number) => { if (distance > -0.5 && (gap === null || distance < gap)) { gap = Math.max(0.1, distance); speed = 0; } };
-    const signal = signalAt(v.s, time);
-    if (signal.state === 'red') add(signal.distance - v.length / 2 - 3);
+    const signal = signalAt(v.s, time, v.length);
+    if (signal.state === 'red') add(signal.distance);
     if (this.density === 'bottleneck' && lane === 2) add(bottleneckPosition(v.s) - v.s - v.length / 2 - 2);
     if (this.density === 'stop-go' && lane === 1 && time % 28 < 13) {
       const stop = Math.floor((v.s + 20) / 260) * 260 + 125;

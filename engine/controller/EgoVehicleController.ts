@@ -1,9 +1,9 @@
 import { PHYSICS as P } from '@/config/simulation';
 import { clamp, lerp, smooth5, wrapAngle } from '@/engine/math';
-import { laneOffset, laneX, roadCenter, roadHeading } from '@/engine/world/RoadNetwork';
+import { laneOffset, laneX, roadCenter, roadHeading, signalAt } from '@/engine/world/RoadNetwork';
 import type { Action, EgoState } from '@/types/simulation';
 import type { TrafficSimulation } from '@/engine/traffic/TrafficSimulation';
-import { safetyControl } from './SafetyController';
+import { safetyControl, stopAcceleration } from './SafetyController';
 export class EgoVehicleController {
   action: Action | null = null;
   targetSpeed = 0;
@@ -11,8 +11,8 @@ export class EgoVehicleController {
   lastActionTime = -100;
   maneuver: { fromOffset: number; targetLane: number; startS: number; length: number } | null = null;
   safety: string | null = 'Awaiting first Jev decision';
-  accept(action: Action, ego: EgoState, time: number) {
-    if (action !== 'BRAKE' && time - this.lastActionTime < 0.5 && action !== this.action) return 'Minimum action duration';
+  accept(action: Action, ego: EgoState, time: number, simSpeed = 1) {
+    if (action !== 'BRAKE' && time - this.lastActionTime < 0.5 * Math.min(1, simSpeed) && action !== this.action) return 'Minimum action duration';
     this.action = action; this.lastActionTime = time;
     if (action === 'ACCELERATE') this.targetSpeed = P.maxSpeed;
     if (action === 'MAINTAIN') this.targetSpeed = ego.speed;
@@ -34,7 +34,14 @@ export class EgoVehicleController {
     }
     const targetAngle = Math.atan2(targetX - ego.x, lookAhead);
     const steering = Math.atan2(2 * P.wheelbase * Math.sin(wrapAngle(targetAngle - ego.heading)), Math.hypot(targetX - ego.x, lookAhead));
-    const desired = clamp((this.targetSpeed - ego.speed) * 0.9, -P.comfortBrake, P.maxAcceleration);
+    let desired = clamp((this.targetSpeed - ego.speed) * 0.9, -P.comfortBrake, P.maxAcceleration);
+    if (this.action === 'BRAKE') {
+      const signal = signalAt(ego.s, time);
+      if (signal.state === 'red' && !traffic.vehicles.some(v => v.s > ego.s && v.s < signal.position && (v.lane === ego.lane || v.targetLane === ego.targetLane))) {
+        // Track the line continuously instead of subtracting another 5 m/s per reply.
+        desired = stopAcceleration(ego.speed, signal.distance);
+      }
+    }
     const safety = safetyControl(ego, traffic, time, desired, hasLease, collided);
     this.safety = safety.reason;
     const resistanceCompensation = ego.speed > 0.05 ? 0.16 : 0;
