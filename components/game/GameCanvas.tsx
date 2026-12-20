@@ -60,16 +60,29 @@ function Scene({ engine, cameraMode, quality }: { engine: SimulationManager; cam
     const prev = engine.physics.previous, a = engine.running ? engine.alpha : 1;
     const x = lerp(prev.x, ego.x, a), s = lerp(prev.s, ego.s, a), h = lerp(prev.heading, ego.heading, a);
     const dx = Math.sin(h), dz = Math.cos(h);
+    const aspect = size.width / Math.max(size.height, 1);
+    if (camera instanceof THREE.PerspectiveCamera) {
+      // Three.js FOV is vertical, so a tall canvas otherwise crops the road.
+      const horizontal = THREE.MathUtils.degToRad(cameraMode === 'aerial' ? 64 : cameraMode === 'hood' ? 72 : 70);
+      const vertical = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(horizontal / 2) / aspect));
+      const fov = THREE.MathUtils.clamp(vertical, cameraMode === 'aerial' ? 38 : 46, 82);
+      if (Math.abs(camera.fov - fov) > 0.15) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+    }
     if (cameraMode === 'aerial') {
-      cameraPosition.set(x + 12, 32, -s + 20);
+      const lift = Math.max(0, 1.15 - aspect) * 10;
+      cameraPosition.set(x + 12 + lift * 0.3, 32 + lift, -s + 20 + lift * 0.4);
       cameraTarget.set(x, 0, -s - 19);
     } else if (cameraMode === 'hood') {
       cameraPosition.set(x + dx * 1.55, 1.5, -s - dz * 1.55);
       cameraTarget.set(x + dx * 50, 0.3, -s - dz * 50);
     } else {
-      const distance = 8.4 + Math.max(0, 1.25 - size.width / size.height) * 3;
-      cameraPosition.set(x - dx * distance, 3.38, -s + dz * distance);
-      cameraTarget.set(x + dx * 16, -0.25, -s - dz * 16);
+      const narrow = Math.max(0, 1.35 - aspect);
+      const distance = 8.4 + narrow * 7.5;
+      cameraPosition.set(x - dx * distance, 3.38 + narrow * 1.8, -s + dz * distance);
+      cameraTarget.set(x + dx * 16, -0.25 - narrow * 0.4, -s - dz * 16);
     }
     const snap = !initialized.current || priorMode.current !== cameraMode || priorSession.current !== engine.session;
     // Interpolate the same pose as the car. World-space smoothing alone lets

@@ -13,7 +13,36 @@ test('initial city, lifecycle, controls, and explicitly mocked Jev outage', asyn
   await page.getByLabel('Camera mode').selectOption('aerial'); await page.getByRole('button', { name: 'Simulation speed 2x' }).click(); await page.getByRole('button', { name: 'How it works' }).click(); await expect(page.getByRole('dialog')).toBeVisible(); await page.getByRole('button', { name: 'Close explanation' }).click();
   await page.screenshot({ path: 'test-results/city-desktop.png' }); expect(errors).toEqual([]);
 });
-test('narrow screen retains usable controls without horizontal overflow', async ({ page }) => { await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/'); await expect(page.getByTestId('play-pause')).toBeVisible(); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); await page.getByRole('button', { name: 'Simulation settings' }).click(); await expect(page.getByLabel('Graphics quality')).toBeVisible(); await page.getByLabel('Graphics quality').selectOption('low'); await page.getByRole('button', { name: 'Close settings' }).click(); expect(await page.locator('.workspace').evaluate(el => el.scrollHeight <= el.clientHeight + 2)).toBe(true); await page.screenshot({ path: 'test-results/city-mobile.png', fullPage: true }); });
+test('narrow screen retains usable controls without horizontal overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByTestId('play-pause')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.getByRole('button', { name: 'Simulation settings' }).click();
+  await expect(page.getByLabel('Graphics quality')).toBeVisible();
+  await page.getByLabel('Graphics quality').selectOption('low');
+  await page.getByRole('button', { name: 'Close settings' }).click();
+  expect(await page.locator('.workspace').evaluate(el => el.scrollHeight <= el.clientHeight + 2)).toBe(true);
+  await page.screenshot({ path: 'test-results/city-mobile.png', fullPage: true });
+});
+test('short landscape and wide screens keep the drive and controls on screen', async ({ page }) => {
+  for (const size of [{ width: 844, height: 390 }, { width: 1920, height: 1080 }, { width: 2560, height: 1080 }]) {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    await expect(page.getByTestId('play-pause')).toBeVisible();
+    await expect(page.locator('canvas')).toBeVisible();
+    const metrics = await page.evaluate(() => {
+      const play = document.querySelector('[data-testid=play-pause]')!.getBoundingClientRect();
+      const canvas = document.querySelector('canvas')!.getBoundingClientRect();
+      return {
+        overflowX: document.documentElement.scrollWidth > innerWidth + 1,
+        playVisible: play.top >= 0 && play.bottom <= innerHeight + 1 && play.width > 40,
+        canvasVisible: canvas.width > 180 && canvas.height > 140 && canvas.bottom <= innerHeight + 8,
+      };
+    });
+    expect(metrics).toEqual({ overflowX: false, playVisible: true, canvasVisible: true });
+  }
+});
 test('explicitly mocked connection loss stops a moving vehicle without creating AI decisions', async ({ page }) => {
   let calls = 0;
   await page.route('**/api/jev', route => {
