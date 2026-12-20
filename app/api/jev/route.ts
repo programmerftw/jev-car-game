@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { drivingStateSchema } from '@/jev/JevDecisionSchema';
 import { JevError, requestJev } from '@/jev/JevAdapter';
 export const runtime = 'nodejs';
-export const maxDuration = 15;
+export const maxDuration = 30;
 export const dynamic = 'force-dynamic';
 // Process-local guard complements the browser scheduler. Deployment should add authenticated access.
 let active = 0;

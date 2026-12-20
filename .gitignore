@@ -10,3 +10,6 @@ test-results/
 .DS_Store
 .npm-cache/
 *.bundle
+.vercel
+.env*.local
+.vercel
