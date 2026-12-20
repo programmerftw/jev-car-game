@@ -30,7 +30,7 @@ export interface SafetyEvent { time: number; reason: string }
 export interface Snapshot {
   ready: boolean; running: boolean; time: number; speed: number; acceleration: number; lane: number;
   targetLane: number; distance: number; collisions: number; trafficCount: number; density: Density;
-  connection: Connection; error: string | null; action: Action | null; latencyMs: number | null;
+  connection: Connection; error: string | null; retryIn: number; action: Action | null; latencyMs: number | null;
   confidence: number | null; decisionCount: number; rejectedCount: number; decisions: DecisionRecord[];
   safety: string | null; interventions: SafetyEvent[]; frontGap: number | null; signal: 'red' | 'green';
   signalDistance: number; fps: number; simSpeed: number; seed: number;
