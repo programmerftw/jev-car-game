@@ -59,8 +59,11 @@ export class DecisionScheduler {
       const age = this.now() - now;
       if (age > JEV.staleMs) throw new TransportError('Jev reply arrived too late. Vehicle held safely.');
       this.connection = 'connected'; this.error = null; this.failures = 0;
-      this.nextAt = Math.max(now + (this.urgent ? JEV.minIntervalMs : this.cadence), this.now() + 50);
       apply(decision, state, age);
+      // Validation may itself request a fresh observation (e.g. a cut-in).
+      if (token === this.generation) {
+        this.nextAt = Math.max(now + (this.urgent ? JEV.minIntervalMs : this.cadence), this.now() + 50);
+      }
     } catch (e) {
       if (token !== this.generation || controller.signal.aborted) return;
       this.failures++; this.connection = 'disconnected';

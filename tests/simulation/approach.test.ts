@@ -82,3 +82,9 @@ it('preserves spacing across scenario changes and respects backoff even on urgen
   expect(scheduler.nextAt).toBe(now + 750);
   expect(apply).toHaveBeenCalledTimes(2);
 });
+
+it('expedites the next observation if the arriving choice is no longer safe', async () => {
+  const scheduler = new DecisionScheduler(async () => mockedDecision(), () => 100);
+  await scheduler.tick(state(), () => scheduler.trigger());
+  expect(scheduler.nextAt).toBe(850);
+});
